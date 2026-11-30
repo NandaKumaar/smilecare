@@ -111,7 +111,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = target.password,
                     nric = target.nric,
                     phoneNo = target.phoneNo,
-                    dateOfBirth = target.dateOfBirth,
+                    dateOfBirth = toUiDate(target.dateOfBirth),
                     gender = target.gender.first().uppercaseChar(),
                     hasInsurance = patient.hasInsurance,
                     allergies = patient.allergies,
@@ -135,7 +135,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = target.password,
                     nric = target.nric,
                     phoneNo = target.phoneNo,
-                    dateOfBirth = target.dateOfBirth,
+                    dateOfBirth = toUiDate(target.dateOfBirth),
                     gender = target.gender.first().uppercaseChar(),
                     dentistId = dentist.dentistID,
                     specialty = dentist.specialty
@@ -156,7 +156,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = target.password,
                     nric = target.nric,
                     phoneNo = target.phoneNo,
-                    dateOfBirth = target.dateOfBirth,
+                    dateOfBirth = toUiDate(target.dateOfBirth),
                     gender = target.gender.first().uppercaseChar(),
                     nurseId = nurse.nurseID
                 )
@@ -181,7 +181,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = row.password,
                     nric = row.nric,
                     phoneNo = row.phoneNo,
-                    dateOfBirth = row.dateOfBirth,
+                    dateOfBirth = toUiDate(row.dateOfBirth),
                     gender = row.gender.first().uppercaseChar(),
                     hasInsurance = row.patients?.hasInsurance ?: false,
                     allergies = row.patients?.allergies ?: "",
@@ -204,7 +204,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = row.password,
                     nric = row.nric,
                     phoneNo = row.phoneNo,
-                    dateOfBirth = row.dateOfBirth,
+                    dateOfBirth = toUiDate(row.dateOfBirth),
                     gender = row.gender.first().uppercaseChar(),
                     dentistId = row.dentists?.dentistId ?: "",
                     specialty = row.dentists?.specialty ?: "",
@@ -226,7 +226,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = row.password,
                     nric = row.nric,
                     phoneNo = row.phoneNo,
-                    dateOfBirth = row.dateOfBirth,
+                    dateOfBirth = toUiDate(row.dateOfBirth),
                     gender = row.gender.first().uppercaseChar(),
                     nurseId = row.nurses?.nurseId ?: "",
                 )
@@ -265,7 +265,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = target.password,
                     nric = target.nric,
                     phoneNo = target.phoneNo,
-                    dateOfBirth = target.dateOfBirth,
+                    dateOfBirth = toUiDate(target.dateOfBirth),
                     gender = target.gender.first().uppercaseChar(),
                     hasInsurance = patient.hasInsurance,
                     allergies = patient.allergies,
@@ -289,7 +289,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = target.password,
                     nric = target.nric,
                     phoneNo = target.phoneNo,
-                    dateOfBirth = target.dateOfBirth,
+                    dateOfBirth = toUiDate(target.dateOfBirth),
                     gender = target.gender.first().uppercaseChar(),
                     dentistId = dentist.dentistID,
                     specialty = dentist.specialty
@@ -310,7 +310,7 @@ class UserRepositoryImpl @Inject constructor(
                     password = target.password,
                     nric = target.nric,
                     phoneNo = target.phoneNo,
-                    dateOfBirth = target.dateOfBirth,
+                    dateOfBirth = toUiDate(target.dateOfBirth),
                     gender = target.gender.first().uppercaseChar(),
                     nurseId = nurse.nurseID
                 )
@@ -336,6 +336,12 @@ class UserRepositoryImpl @Inject constructor(
         val next = lastId?.removePrefix("$prefix")?.toIntOrNull()?.plus(1) ?: 1
         return "$prefix%03d".format(next)
     }
+
+    /** DB stores ISO dates; the domain/UI uses dd/MM/yyyy. Legacy values pass through. */
+    private fun toUiDate(date: String): String = runCatching {
+        LocalDate.parse(date, DateTimeFormatter.ISO_LOCAL_DATE)
+            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    }.getOrDefault(date)
 
 }
 
