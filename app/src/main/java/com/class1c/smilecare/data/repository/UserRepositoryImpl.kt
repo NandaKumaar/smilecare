@@ -233,10 +233,43 @@ class UserRepositoryImpl @Inject constructor(
             }
         }
     }
+    
     override suspend fun updateUser(user: User) {
+        supabase.from("users").update({
+            set("name", user.name)
+            set("email", user.email)
+            set("nric", user.nric)
+            set("phone_no", user.phoneNo)
+            set("date_of_birth", LocalDate.parse(user.dateOfBirth, DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                .format(DateTimeFormatter.ISO_LOCAL_DATE))
+            set("gender", user.gender.toString().uppercase())
+            if (user.password.isNotBlank()) {
+                set("password", user.password)
+            }
+            // role and staff IDs are system-owned — never in the update payload
+        }) {
+            filter { eq("user_id", user.id) }
+        }
+
+        when (user) {
+            is Patient -> supabase.from("patients").update({
+                set("has_insurance", user.hasInsurance)
+                set("allergies", user.allergies ?: "N/A")
+                set("medical_notes", user.medicalNotes ?: "N/A")
+            }) {
+                filter { eq("user_id", user.id) }
+            }
+            is Dentist -> supabase.from("dentists").update({
+                set("specialty", user.specialty)
+                // dentist_id is system-generated — never edited here
+            }) {
+                filter { eq("user_id", user.id) }
+            }
+            is Nurse -> Unit   // no nurse-exclusive editable fields
+        }
     }
 
-    override suspend fun deleteUser(user: User) {
+    override suspend fun softDeleteUser(user: User) {
     }
 
     override suspend fun getUserById(userId: String): User? {
