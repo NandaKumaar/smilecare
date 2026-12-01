@@ -31,7 +31,14 @@ class ServiceRepositoryImpl @Inject constructor(
     }
 
     override suspend fun modifyService(service: Service) {
-        TODO("Not yet implemented")
+        supabase.from("services").update({
+            set("service_name", service.serviceName)
+            set("description", service.description)
+            set("price", service.price)
+            set("modified_date", service.modifiedDate)
+            set("is_active", service.isActive)
+            set("duration", service.duration)
+        }) { filter { eq("service_id", service.serviceID) } }
     }
 
     override suspend fun listServices(): List<Service> {
@@ -54,6 +61,27 @@ class ServiceRepositoryImpl @Inject constructor(
 
     override suspend fun deleteService(service: Service) {
         TODO("Not yet implemented")
+    }
+
+    override suspend fun getServiceById(serviceId: String): Service? {
+        val target = supabase.from("services").select(
+            columns = Columns.list("service_id", "service_name", "description", "price", "modified_date", "is_active", "duration")
+        ) {
+            filter {
+                eq("service_id", serviceId)
+            }
+        }.decodeSingleOrNull<ServiceRow>()
+
+        return if (target == null) null
+        else Service(
+            serviceID = target.serviceID,
+            serviceName = target.serviceName,
+            description = target.description,
+            price = target.price,
+            modifiedDate = target.modifiedDate,
+            isActive = target.isActive,
+            duration = target.duration,
+        )
     }
 
     private suspend fun generateServiceId(): String {

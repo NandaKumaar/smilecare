@@ -41,6 +41,7 @@ import com.class1c.smilecare.ui.components.TextAction
  */
 @Composable
 fun ServiceDetailScreen(
+    state: ServiceDetailUIState,
     role: UserRole,
     onBackClick: () -> Unit = {},
     onBookClick: () -> Unit = {},
@@ -73,27 +74,20 @@ fun ServiceDetailScreen(
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill(text = "Check-up", tone = StatusTone.INFO)
-                        if (role == UserRole.NURSE) {
-                            StatusPill(
-                                text = "Active",
-                                tone = StatusTone.SUCCESS,
-                            )
-                        }
+                    if (role == UserRole.NURSE) {
+                        StatusPill(
+                            text = "Active",
+                            tone = StatusTone.SUCCESS,
+                        )
                     }
+
                     Text(
-                        text = "Service name",
+                        text = state.service?.serviceName ?: "",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-            Text(
-                text = "Service description",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
         Row(
@@ -101,24 +95,26 @@ fun ServiceDetailScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MetricBlock(
-                label = "Price estimate",
-                value = "RM 00.00",
+                label = "Price",
+                value = state.service?.price.toString().format("%.2f"),
                 modifier = Modifier.weight(1f),
             )
+
             MetricBlock(
-                label = "Treatment duration",
-                value = "00 min",
+                label = "Duration (minutes)",
+                value = state.service?.duration.toString(),
                 modifier = Modifier.weight(1f),
             )
         }
 
         SectionTitle(title = "About this service")
         Text(
-            text = "Error text",
+            text = state.service?.description ?: "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        // TODO: is this needed?
         SectionTitle(title = "What to expect")
         Expectation(text = "Error text")
         Expectation(text = "Error text")
@@ -141,12 +137,6 @@ fun ServiceDetailScreen(
                 )
             }
 
-            UserRole.DENTIST -> {
-                NoticeCard(
-                    text = "Fees and treatment time are estimates and may vary with the care plan.",
-                )
-            }
-
             else -> {
                 SectionTitle(title = "Materials used")
                 MaterialsRow(item = "Inventory item", quantity = "x 0")
@@ -161,7 +151,7 @@ fun ServiceDetailScreen(
                     leadingIcon = Icons.Filled.Edit,
                 )
                 OutlineButton(
-                    text = "Deactivate",
+                    text = if (state.service?.isActive == true) "Deactivate" else "Activate",
                     onClick = onToggleActiveClick,
                 )
                 TextAction(

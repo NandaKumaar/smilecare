@@ -60,6 +60,7 @@ import com.class1c.smilecare.features.schedule.presentation.ScheduleScreen
 import com.class1c.smilecare.features.schedule.presentation.ScheduleViewModel
 import com.class1c.smilecare.features.services.presentation.DeleteServiceScreen
 import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailScreen
+import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailViewModel
 import com.class1c.smilecare.features.services.servicesformscreen.presentation.ServiceFormScreen
 import com.class1c.smilecare.features.servicesscreen.presentation.ServicesScreen
 import com.class1c.smilecare.features.services.servicesformscreen.presentation.ServiceFormViewModel
@@ -423,6 +424,10 @@ fun SmileCareNavHost(
             val viewModel: ServicesScreenViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+            LaunchedEffect(Unit) {
+                viewModel.refresh()
+            }
+
             ServicesScreen(
                 state = state,
                 role = role,
@@ -430,14 +435,18 @@ fun SmileCareNavHost(
                     navController.navigate(Route.ServiceDetail.create(serviceId))
                 },
                 onAddServiceClick = {
-                    navController.navigate(Route.ServiceDetail.create("new"))
+                    navController.navigate(Route.ServiceForm.create("new"))
                 },
                 onNavigate = navigateToTab,
             )
         }
 
         composable(Route.ServiceDetail.path) {
+            val viewModel: ServiceDetailViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+
             ServiceDetailScreen(
+                state = state,
                 role = role,
                 onBackClick = {
                     navController.popBackStack()
@@ -446,11 +455,11 @@ fun SmileCareNavHost(
                     navController.navigate(Route.BookAppointment.create(1))
                 },
                 onEditClick = {
-                    navController.navigate(Route.ServiceForm.create("new"))
+                    navController.navigate(Route.ServiceForm.create(state.serviceId))
                 },
                 onToggleActiveClick = {},
                 onDeleteClick = {
-                    navController.navigate(Route.DeleteService.create("new"))
+                    navController.navigate(Route.DeleteService.create(state.serviceId))
                 },
             )
         }
@@ -461,14 +470,15 @@ fun SmileCareNavHost(
             val serviceId = backStackEntry.arguments
                 ?.getString(Route.ServiceForm.ID_ARG)
                 ?: "new"
+
+            LaunchedEffect(state.saved) {
+                if (state.saved) navController.popBackStack()
+            }
             ServiceFormScreen(
                 state = state,
                 onEvent = viewModel::onEvent,
                 isEditing = serviceId != "new",
                 onBackClick = {
-                    navController.popBackStack()
-                },
-                onSaveClick = {
                     navController.popBackStack()
                 },
             )

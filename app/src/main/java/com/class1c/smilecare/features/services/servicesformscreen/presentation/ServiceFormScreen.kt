@@ -40,8 +40,6 @@ fun ServiceFormScreen(
     showError: Boolean = false,
     onEvent: (ServiceFormEvent) -> Unit,
     state: ServiceFormUIState,
-    onSaveClick: () -> Unit = {},
-    onActiveChange: (Boolean) -> Unit = {},
     onBackClick: () -> Unit = {},
 ) {
     SmileScreen(
