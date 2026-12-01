@@ -1,4 +1,4 @@
-package com.class1c.smilecare.features.appointments.presentation
+package com.class1c.smilecare.features.appointments.reminders.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,15 +28,13 @@ import com.class1c.smilecare.ui.components.TextAction
 import com.class1c.smilecare.ui.components.ToggleRow
 
 /**
- * Reminder settings. Toggle and lead-time selection are hoisted so the screen
- * stays free of persistence logic.
+ * Reminder settings. The choices are saved by RemindersViewModel,
+ * the preview uses the patient's next appointment.
  */
 @Composable
 fun RemindersScreen(
-    remindersEnabled: Boolean = true,
-    selectedLeadTimes: Set<String> = setOf("1 day before"),
-    onRemindersChange: (Boolean) -> Unit = {},
-    onLeadTimeToggle: (String) -> Unit = {},
+    state: RemindersUIState,
+    onEvent: (RemindersEvent) -> Unit,
     onBackClick: () -> Unit = {},
     onPreviewClick: () -> Unit = {},
 ) {
@@ -80,27 +78,26 @@ fun RemindersScreen(
         ToggleRow(
             label = "Appointment reminders",
             description = "Receive a notification before your visit.",
-            checked = remindersEnabled,
-            onCheckedChange = onRemindersChange,
+            checked = state.remindersEnabled,
+            onCheckedChange = { onEvent(RemindersEvent.ToggleReminders(it)) },
         )
 
         SectionTitle(title = "Remind me")
         SmileTabs(
-            options = leadTimeOptions,
-            selectedIndex = leadTimeOptions.indexOfFirst { it in selectedLeadTimes }
-                .coerceAtLeast(0),
-            onSelect = { index -> onLeadTimeToggle(leadTimeOptions[index]) },
+            options = LEAD_TIME_OPTIONS,
+            selectedIndex = LEAD_TIME_OPTIONS.indexOf(state.leadTime).coerceAtLeast(0),
+            onSelect = { index -> onEvent(RemindersEvent.SelectLeadTime(LEAD_TIME_OPTIONS[index])) },
         )
         Text(
-            text = "Choose one or more reminder times.",
+            text = "Choose when you want to be reminded.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         SectionTitle(title = "Your notification preview")
-        if (remindersEnabled && selectedLeadTimes.isNotEmpty()) {
+        if (state.remindersEnabled) {
             ReminderNotificationCard(
-                message = "Reminder: Service name tomorrow at 00:00 AM with Dentist name",
+                message = state.previewMessage(),
             )
         } else {
             NoticeCard(
@@ -117,9 +114,3 @@ fun RemindersScreen(
         )
     }
 }
-
-private val leadTimeOptions = listOf(
-    "1 day before",
-    "3 hours before",
-    "1 hour before",
-)

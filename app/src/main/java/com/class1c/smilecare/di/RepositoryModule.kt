@@ -1,7 +1,7 @@
 package com.class1c.smilecare.di
 
 import com.class1c.smilecare.data.repository.DentistRepositoryImpl
-import com.class1c.smilecare.data.repository.InMemoryAppointmentRepository
+import com.class1c.smilecare.data.repository.AppointmentRepositoryImpl
 import com.class1c.smilecare.data.repository.EquipmentRepositoryImpl
 import com.class1c.smilecare.data.repository.InventoryRepositoryImpl
 import com.class1c.smilecare.data.repository.ServiceRepositoryImpl
@@ -33,7 +33,7 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAppointmentRepository(
-        implementation: InMemoryAppointmentRepository,
+        implementation: AppointmentRepositoryImpl,
     ): AppointmentRepository
 
     @Binds

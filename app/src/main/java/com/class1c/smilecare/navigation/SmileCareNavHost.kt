@@ -11,15 +11,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.class1c.smilecare.domain.model.user.UserRole
-import com.class1c.smilecare.features.appointments.presentation.AppointmentDetailScreen
+import com.class1c.smilecare.features.appointments.appointmentdetail.presentation.AppointmentDetailScreen
+import com.class1c.smilecare.features.appointments.appointmentdetail.presentation.AppointmentDetailViewModel
+import com.class1c.smilecare.features.appointments.bookappointment.presentation.BookAppointmentScreen
+import com.class1c.smilecare.features.appointments.bookappointment.presentation.BookAppointmentViewModel
+import com.class1c.smilecare.features.appointments.cancelappointment.presentation.CancelAppointmentScreen
+import com.class1c.smilecare.features.appointments.cancelappointment.presentation.CancelAppointmentViewModel
+import com.class1c.smilecare.features.appointments.completeappointment.presentation.CompleteAppointmentScreen
+import com.class1c.smilecare.features.appointments.completeappointment.presentation.CompleteAppointmentViewModel
+import com.class1c.smilecare.features.appointments.findnextavailable.presentation.FindNextAvailableScreen
+import com.class1c.smilecare.features.appointments.findnextavailable.presentation.FindNextAvailableViewModel
 import com.class1c.smilecare.features.appointments.presentation.AppointmentsScreen
-import com.class1c.smilecare.features.appointments.presentation.BookAppointmentScreen
-import com.class1c.smilecare.features.appointments.presentation.CancelAppointmentScreen
-import com.class1c.smilecare.features.appointments.presentation.CompleteAppointmentScreen
-import com.class1c.smilecare.features.appointments.presentation.FindNextAvailableScreen
-import com.class1c.smilecare.features.appointments.presentation.ReminderPreviewScreen
-import com.class1c.smilecare.features.appointments.presentation.RemindersScreen
-import com.class1c.smilecare.features.appointments.presentation.RescheduleAppointmentScreen
+import com.class1c.smilecare.features.appointments.presentation.AppointmentsViewModel
+import com.class1c.smilecare.features.appointments.reminders.presentation.ReminderPreviewScreen
+import com.class1c.smilecare.features.appointments.reminders.presentation.RemindersScreen
+import com.class1c.smilecare.features.appointments.reminders.presentation.RemindersViewModel
+import com.class1c.smilecare.features.appointments.rescheduleappointment.presentation.RescheduleAppointmentScreen
+import com.class1c.smilecare.features.appointments.rescheduleappointment.presentation.RescheduleAppointmentViewModel
 import com.class1c.smilecare.features.auth.login.presentation.LoginScreen
 import com.class1c.smilecare.features.auth.login.presentation.LoginViewModel
 import com.class1c.smilecare.features.auth.register.presentation.RegisterScreen
@@ -49,6 +57,7 @@ import com.class1c.smilecare.features.profile.presentation.EditProfileScreen
 import com.class1c.smilecare.features.profile.presentation.ProfileScreen
 import com.class1c.smilecare.features.profile.presentation.ProfileViewModel
 import com.class1c.smilecare.features.schedule.presentation.ScheduleScreen
+import com.class1c.smilecare.features.schedule.presentation.ScheduleViewModel
 import com.class1c.smilecare.features.services.presentation.DeleteServiceScreen
 import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailScreen
 import com.class1c.smilecare.features.services.servicesformscreen.presentation.ServiceFormScreen
@@ -168,8 +177,15 @@ fun SmileCareNavHost(
         }
 
         composable(Route.Appointments.path) {
+            val viewModel: AppointmentsViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                viewModel.refresh()
+            }
             AppointmentsScreen(
                 role = role,
+                state = state,
+                onEvent = viewModel::onEvent,
                 onAppointmentClick = { appointmentId ->
                     navController.navigate(Route.AppointmentDetail.create(appointmentId))
                 },
@@ -187,70 +203,98 @@ fun SmileCareNavHost(
         }
 
         composable(Route.AppointmentDetail.path) { backStackEntry ->
+            val viewModel: AppointmentDetailViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val appointmentId = backStackEntry.arguments
+                ?.getString(Route.AppointmentDetail.ID_ARG)
+                .orEmpty()
             AppointmentDetailScreen(
                 role = role,
-                appointmentId = backStackEntry.arguments
-                    ?.getString(Route.AppointmentDetail.ID_ARG)
-                    ?: "APT-0000",
+                appointmentId = appointmentId,
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onRescheduleClick = {
-                    navController.navigate(Route.BookAppointment.create(2))
+                    navController.navigate(Route.RescheduleAppointment.create(appointmentId))
                 },
                 onCancelClick = {
-                    navController.popBackStack()
+                    navController.navigate(Route.CancelAppointment.create(appointmentId))
                 },
                 onCompleteClick = {
-                    navController.popBackStack()
+                    navController.navigate(Route.CompleteAppointment.create(appointmentId))
+                },
+                onIssueInvoiceClick = {
+                    // TODO: payment module
                 },
             )
         }
 
-        composable(Route.BookAppointment.path) { backStackEntry ->
-            val step = backStackEntry.arguments
-                ?.getString(Route.BookAppointment.STEP_ARG)
-                ?.toIntOrNull()
-                ?: 1
+        // the step in the route is not used anymore, the ViewModel keeps the step
+        composable(Route.BookAppointment.path) {
+            val viewModel: BookAppointmentViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             BookAppointmentScreen(
-                role = role,
-                step = step,
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onNextClick = {
-                    navController.navigate(Route.BookAppointment.create(step + 1))
+                onViewAppointmentClick = { appointmentId ->
+                    navController.navigate(Route.AppointmentDetail.create(appointmentId)) {
+                        popUpTo(Route.BookAppointment.path) { inclusive = true }
+                    }
                 },
-                onConfirmClick = {
-                    navController.navigate(Route.Appointments.path) {
-                        popUpTo(Route.Home.path)
-                        launchSingleTop = true
+                onSetReminderClick = {
+                    navController.navigate(Route.Reminders.path) {
+                        popUpTo(Route.BookAppointment.path) { inclusive = true }
                     }
                 },
             )
         }
 
-        composable(Route.CompleteAppointment.path) {
+        composable(Route.CompleteAppointment.path) { backStackEntry ->
+            val viewModel: CompleteAppointmentViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             CompleteAppointmentScreen(
+                appointmentId = backStackEntry.arguments
+                    ?.getString(Route.CompleteAppointment.ID_ARG)
+                    .orEmpty(),
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onConfirmClick = {},
             )
         }
 
         composable(Route.FindNextAvailable.path) {
+            val viewModel: FindNextAvailableViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             FindNextAvailableScreen(
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onFindClick = {},
-                onBookClick = {},
+                onBooked = { appointmentId ->
+                    navController.navigate(Route.AppointmentDetail.create(appointmentId)) {
+                        popUpTo(Route.FindNextAvailable.path) { inclusive = true }
+                    }
+                },
+                onServicesClick = {
+                    navigateToTab(Route.Services)
+                },
             )
         }
 
         composable(Route.Reminders.path) {
+            val viewModel: RemindersViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             RemindersScreen(
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -261,49 +305,70 @@ fun SmileCareNavHost(
         }
 
         composable(Route.ReminderPreview.path) {
+            val viewModel: RemindersViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             ReminderPreviewScreen(
+                state = state,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onViewClick = {},
+                onViewClick = {
+                    state.nextAppointment?.let {
+                        navController.navigate(Route.AppointmentDetail.create(it.appointmentID))
+                    }
+                },
             )
         }
 
         composable(Route.RescheduleAppointment.path) { backStackEntry ->
-            val appointmentId = backStackEntry.arguments
-                ?.getString(Route.RescheduleAppointment.ID_ARG)
-                ?: "APT-0000"
+            val viewModel: RescheduleAppointmentViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             RescheduleAppointmentScreen(
+                appointmentId = backStackEntry.arguments
+                    ?.getString(Route.RescheduleAppointment.ID_ARG)
+                    .orEmpty(),
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onSaveClick = {
+                onSaved = {
                     navController.popBackStack()
                 },
             )
         }
 
         composable(Route.CancelAppointment.path) { backStackEntry ->
-            val appointmentId = backStackEntry.arguments
-                ?.getString(Route.CancelAppointment.ID_ARG)
-                ?: "APT-0000"
+            val viewModel: CancelAppointmentViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             CancelAppointmentScreen(
-                role = role,
+                appointmentId = backStackEntry.arguments
+                    ?.getString(Route.CancelAppointment.ID_ARG)
+                    .orEmpty(),
+                state = state,
+                onEvent = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onKeepClick = {
                     navController.popBackStack()
                 },
-                onConfirmClick = {
+                onCancelled = {
                     navController.popBackStack()
                 },
             )
         }
 
         composable(Route.Schedule.path) {
+            val viewModel: ScheduleViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                viewModel.refresh()
+            }
             ScheduleScreen(
                 role = role,
+                state = state,
+                onEvent = viewModel::onEvent,
                 onAppointmentClick = { appointmentId ->
                     navController.navigate(Route.AppointmentDetail.create(appointmentId))
                 },

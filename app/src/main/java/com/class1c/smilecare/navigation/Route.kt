@@ -44,7 +44,10 @@ sealed interface Route {
     }
 
     data object CompleteAppointment : Route {
-        override val path: String = "complete-appointment"
+        const val ID_ARG: String = "appointmentId"
+        override val path: String = "complete-appointment/{$ID_ARG}"
+
+        fun create(appointmentId: String): String = "complete-appointment/$appointmentId"
     }
 
     data object FindNextAvailable : Route {
