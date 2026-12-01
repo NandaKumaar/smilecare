@@ -20,13 +20,11 @@ class ServicesScreenViewModel @Inject constructor(
 
     val uiState: StateFlow<ServicesScreenUIState> = _uiState.asStateFlow()
 
-    init { // once view model launches...
+    fun refresh() {
         viewModelScope.launch { // launch coroutine to get services
             runCatching { serviceRepository.listServices() }
                 .onSuccess { list -> _uiState.update { it.copy(services = list) } }
-                // TODO: .onFailure {}
+                .onFailure { e -> _uiState.update { it.copy(error = "Failed to fetch services. Please try again.") } }
         }
-
     }
-
 }
