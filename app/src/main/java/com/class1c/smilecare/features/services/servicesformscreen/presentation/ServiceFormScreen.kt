@@ -37,7 +37,6 @@ import com.class1c.smilecare.ui.components.ToggleRow
 @Composable
 fun ServiceFormScreen(
     isEditing: Boolean = false,
-    showError: Boolean = false,
     onEvent: (ServiceFormEvent) -> Unit,
     state: ServiceFormUIState,
     onBackClick: () -> Unit = {},
@@ -70,10 +69,10 @@ fun ServiceFormScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (showError) {
+        state.error?.let { error ->
             NoticeCard(
-                text = "Please check the highlighted fields below.",
-                title = "A few details need your attention",
+                text = error,
+                title = "Could not save service",
                 tone = StatusTone.DANGER,
             )
         }
@@ -132,6 +131,7 @@ fun ServiceFormScreen(
                 text = "Save service",
                 onClick = { onEvent(ServiceFormEvent.SaveService) },
                 leadingIcon = Icons.Filled.Check,
+                enabled = !state.isSaving,
             )
             Text(
                 text = "Saved changes apply to future bookings. Invoice history stays unchanged.",

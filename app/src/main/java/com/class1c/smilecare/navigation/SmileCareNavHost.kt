@@ -49,7 +49,6 @@ import com.class1c.smilecare.features.profile.presentation.EditProfileScreen
 import com.class1c.smilecare.features.profile.presentation.ProfileScreen
 import com.class1c.smilecare.features.profile.presentation.ProfileViewModel
 import com.class1c.smilecare.features.schedule.presentation.ScheduleScreen
-import com.class1c.smilecare.features.services.presentation.DeleteServiceScreen
 import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailScreen
 import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailViewModel
 import com.class1c.smilecare.features.services.servicesformscreen.presentation.ServiceFormScreen
@@ -392,11 +391,13 @@ fun SmileCareNavHost(
                 onEditClick = {
                     navController.navigate(Route.ServiceForm.create(state.serviceId))
                 },
+                onEvent = viewModel::onEvent,
                 onToggleActiveClick = {},
-                onDeleteClick = {
-                    navController.navigate(Route.DeleteService.create(state.serviceId))
-                },
             )
+
+            LaunchedEffect(state.deleted) {
+                if (state.deleted) navController.popBackStack()
+            }
         }
 
         composable(Route.ServiceForm.path) { backStackEntry ->
@@ -414,24 +415,6 @@ fun SmileCareNavHost(
                 onEvent = viewModel::onEvent,
                 isEditing = serviceId != "new",
                 onBackClick = {
-                    navController.popBackStack()
-                },
-            )
-        }
-
-        composable(Route.DeleteService.path) { backStackEntry ->
-            val serviceId = backStackEntry.arguments
-                ?.getString(Route.DeleteService.ID_ARG)
-                ?: "new"
-            DeleteServiceScreen(
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onKeepClick = {
-                    navController.popBackStack()
-                },
-                onDeactivateClick = {},
-                onDeleteClick = {
                     navController.popBackStack()
                 },
             )

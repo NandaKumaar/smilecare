@@ -20,8 +20,32 @@ class ServiceDetailViewModel @Inject constructor(
 ): ViewModel() {
 
     private val _uiState = MutableStateFlow(ServiceDetailUIState())
-
     val uiState: StateFlow<ServiceDetailUIState> = _uiState.asStateFlow()
+
+    fun onEvent(event: ServiceDetailEvent) = when (event) {
+        ServiceDetailEvent.RequestDelete -> _uiState.update { it.copy(showDeleteDialog = true) }
+        ServiceDetailEvent.DismissDelete -> _uiState.update { it.copy(showDeleteDialog = false) }
+        ServiceDetailEvent.ConfirmDelete -> {
+            val id = _uiState.value.serviceId
+            if (id.isBlank() || id == "No service selected.") {
+                _uiState.update { it.copy(showDeleteDialog = false, error = "No service selected") }
+            } else {
+                _uiState.update { it.copy(isDeleting = true, showDeleteDialog = false) }
+                viewModelScope.launch {
+                    runCatching { serviceRepository.deleteService(id) }
+                        .onSuccess { _uiState.update { it.copy(isDeleting = false, deleted = true) } }
+                        .onFailure {
+                            _uiState.update {
+                                it.copy(
+                                    isDeleting = false,
+                                    error = "Failed to delete service. Check your connection and try again."
+                                )
+                            }
+                        }
+                }
+            }
+        }
+    }
 
     init {
         val serviceId = savedStateHandle.get<String>(Route.ServiceDetail.ID_ARG).orEmpty()

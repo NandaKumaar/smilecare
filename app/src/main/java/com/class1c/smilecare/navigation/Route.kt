@@ -111,13 +111,6 @@ sealed interface Route {
         fun create(serviceId: String = "new"): String = "service-form/$serviceId"
     }
 
-    data object DeleteService : Route {
-        const val ID_ARG: String = "serviceId"
-        override val path: String = "delete-service/{$ID_ARG}"
-
-        fun create(serviceId: String): String = "delete-service/$serviceId"
-    }
-
     data object StaffAccounts : Route {
         override val path: String = "staff-accounts"
     }

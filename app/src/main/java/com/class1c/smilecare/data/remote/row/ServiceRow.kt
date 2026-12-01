@@ -5,11 +5,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ServiceRow(
-    @SerialName("service_id") val serviceID: String,
-    @SerialName("service_name") val serviceName: String,
-    val description: String,
-    val price: Float,
-    @SerialName("modified_date") val modifiedDate: String,
-    @SerialName("is_active") val isActive: Boolean,
-    val duration: Int
+    @SerialName("service_id") val serviceID: String = "",
+    @SerialName("service_name") val serviceName: String = "",
+    val description: String = "",
+    val price: Float = 0f,
+    @SerialName("modified_date") val modifiedDate: String = "",
+    @SerialName("is_active") val isActive: Boolean = false,
+    val duration: Int = 0
 )

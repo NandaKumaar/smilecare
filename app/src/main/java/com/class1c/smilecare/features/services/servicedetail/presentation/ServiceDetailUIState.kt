@@ -7,4 +7,7 @@ data class ServiceDetailUIState(
     val service: Service? = null,
     val isLoading: Boolean = false,
     val error: String = "",
+    val showDeleteDialog: Boolean = false,
+    val isDeleting: Boolean = false,
+    val deleted: Boolean = false
 )
