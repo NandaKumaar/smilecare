@@ -247,12 +247,19 @@ fun AppointmentDetailScreen(
                 if (role == UserRole.PATIENT && !hasStarted) {
                     NoticeCard(text = "Please arrive 10 minutes early and bring your NRIC.")
                 }
-                // dentist and nurse can complete any time while it is still scheduled
+                // dentist and nurse can only complete once the appointment time has started
                 if (role != UserRole.PATIENT) {
-                    PrimaryButton(
-                        text = "Complete appointment",
-                        onClick = onCompleteClick,
-                    )
+                    if (hasStarted) {
+                        PrimaryButton(
+                            text = "Complete appointment",
+                            onClick = onCompleteClick,
+                        )
+                    } else {
+                        NoticeCard(
+                            text = "This appointment can be completed from " +
+                                "${formatTime(appointment.startTime)} on ${formatDate(appointment.date)}.",
+                        )
+                    }
                 }
                 // changing or cancelling is only allowed before the appointment starts
                 if (role != UserRole.DENTIST && !hasStarted) {

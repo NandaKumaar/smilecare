@@ -197,7 +197,7 @@ fun SlotGrid(
                         ),
                     ) {
                         Text(
-                            text = if (enabled) formatTime(time) else "${formatTime(time)}\nFull",
+                            text = if (enabled) formatTime(time) else "${formatTime(time)}\nUnavailable",
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp),

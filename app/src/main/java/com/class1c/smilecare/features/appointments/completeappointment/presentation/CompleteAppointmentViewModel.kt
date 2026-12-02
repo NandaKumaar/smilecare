@@ -2,7 +2,9 @@ package com.class1c.smilecare.features.appointments.completeappointment.presenta
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.class1c.smilecare.domain.model.Appointment
 import com.class1c.smilecare.domain.model.AppointmentStatus
+import com.class1c.smilecare.domain.model.ClinicSchedule
 import com.class1c.smilecare.domain.repository.AppointmentRepository
 import com.class1c.smilecare.domain.repository.ServiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -66,10 +69,11 @@ class CompleteAppointmentViewModel @Inject constructor(
                         services = services,
                         // tick the service that was booked, the dentist can change it
                         selectedServiceIds = appointment.services.map { service -> service.serviceID }.toSet(),
-                        errorMessage = if (appointment.status != AppointmentStatus.SCHEDULED) {
-                            "Only scheduled appointments can be completed."
-                        } else {
-                            null
+                        errorMessage = when {
+                            appointment.status != AppointmentStatus.SCHEDULED ->
+                                "Only scheduled appointments can be completed."
+                            !hasStarted(appointment) -> NOT_STARTED_MESSAGE
+                            else -> null
                         },
                     )
                 }
@@ -85,6 +89,11 @@ class CompleteAppointmentViewModel @Inject constructor(
         val state = _uiState.value
         val appointment = state.appointment ?: return
         if (state.isSaving || appointment.status != AppointmentStatus.SCHEDULED) return
+        // checked again here in case the screen was opened before the start time
+        if (!hasStarted(appointment)) {
+            _uiState.update { it.copy(errorMessage = NOT_STARTED_MESSAGE) }
+            return
+        }
 
         val servicesError = if (state.selectedServiceIds.isEmpty()) "Select at least one service." else null
         val notesError = if (state.clinicalNotes.trim().length > 500) {
@@ -115,5 +124,13 @@ class CompleteAppointmentViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun hasStarted(appointment: Appointment): Boolean {
+        return ClinicSchedule.hasStarted(appointment.date, appointment.startTime, LocalDateTime.now())
+    }
+
+    private companion object {
+        const val NOT_STARTED_MESSAGE = "This appointment has not started yet. It can only be completed from its scheduled time."
     }
 }

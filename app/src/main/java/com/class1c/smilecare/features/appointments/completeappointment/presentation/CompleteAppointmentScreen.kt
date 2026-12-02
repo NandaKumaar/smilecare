@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.class1c.smilecare.domain.model.Appointment
 import com.class1c.smilecare.domain.model.AppointmentStatus
+import com.class1c.smilecare.domain.model.ClinicSchedule
 import com.class1c.smilecare.domain.model.Service
 import com.class1c.smilecare.features.appointments.components.LoadingRow
 import com.class1c.smilecare.features.appointments.components.formatDate
@@ -43,6 +44,7 @@ import com.class1c.smilecare.ui.components.SmileTextField
 import com.class1c.smilecare.ui.components.StatusPill
 import com.class1c.smilecare.ui.components.StatusTone
 import com.class1c.smilecare.ui.components.SuccessBanner
+import java.time.LocalDateTime
 
 /**
  * Completion form used by the dentist (and nurse). The services ticked here replace
@@ -119,6 +121,10 @@ fun CompleteAppointmentScreen(
             )
         }
         if (appointment.status != AppointmentStatus.SCHEDULED) return@SmileScreen
+        // too early to complete, the error card above explains why
+        if (!ClinicSchedule.hasStarted(appointment.date, appointment.startTime, LocalDateTime.now())) {
+            return@SmileScreen
+        }
 
         Text(
             text = "Every detail helps us care.",
