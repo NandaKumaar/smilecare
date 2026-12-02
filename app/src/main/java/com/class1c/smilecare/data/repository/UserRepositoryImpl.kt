@@ -16,6 +16,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -86,10 +87,11 @@ class UserRepositoryImpl @Inject constructor(
 
     override suspend fun loginUser(email: String, password: String): User? {
         val target = supabase.from("users").select(
-            columns = Columns.list("user_id", "name", "email", "password", "nric", "phone_no", "date_of_birth", "gender", "role")
+            columns = Columns.list("user_id", "name", "email", "password", "nric", "phone_no", "date_of_birth", "gender", "role", "is_deleted")
         ) {
             filter {
                 eq("email", email)
+                eq("is_deleted", false)
             }
         }.decodeSingleOrNull<UserRow>()
             ?.takeIf { it.password == password }
@@ -169,9 +171,12 @@ class UserRepositoryImpl @Inject constructor(
     override suspend fun listUsers(category: Int): List<User> = when(category) {
         0 -> {
             return supabase.from("users").select(
-                Columns.raw("user_id, name, email, password, nric, phone_no, date_of_birth, gender, role, patients(has_insurance, allergies, medical_notes)")
+                Columns.raw("user_id, name, email, password, nric, phone_no, date_of_birth, gender, role, is_deleted, patients(has_insurance, allergies, medical_notes)")
             ) {
-                filter { eq("role", "patient")}
+                filter {
+                    eq("role", "patient")
+                    eq("is_deleted", false)
+                }
             }.decodeList<JoinedUserPatientRow>()
             .map { row ->
                 Patient(
@@ -194,7 +199,10 @@ class UserRepositoryImpl @Inject constructor(
             return supabase.from("users").select(
                 Columns.raw("user_id, name, email, password, nric, phone_no, date_of_birth, gender, role, dentists(dentist_id, specialty)")
             ) {
-                filter { eq("role", "dentist") }
+                filter {
+                    eq("role", "dentist")
+                    eq("is_deleted", false)
+                }
             }.decodeList<JoinedUserDentistRow>()
             .map { row ->
                 Dentist(
@@ -216,7 +224,10 @@ class UserRepositoryImpl @Inject constructor(
             return supabase.from("users").select(
                 Columns.raw("user_id, name, email, password, nric, phone_no, date_of_birth, gender, role, nurses(nurse_id)")
             ) { 
-                filter { eq("role", "nurse") }
+                filter {
+                    eq("role", "nurse")
+                    eq("is_deleted", false)
+                }
             }.decodeList<JoinedUserNurseRow>()
             .map { row ->
                 Nurse(
@@ -233,10 +244,47 @@ class UserRepositoryImpl @Inject constructor(
             }
         }
     }
+    
     override suspend fun updateUser(user: User) {
+        supabase.from("users").update({
+            set("name", user.name)
+            set("email", user.email)
+            set("nric", user.nric)
+            set("phone_no", user.phoneNo)
+            set("date_of_birth", LocalDate.parse(user.dateOfBirth, DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                .format(DateTimeFormatter.ISO_LOCAL_DATE))
+            set("gender", user.gender.toString().uppercase())
+            if (user.password.isNotBlank()) {
+                set("password", user.password)
+            }
+            // role and staff IDs are system-owned — never in the update payload
+        }) {
+            filter { eq("user_id", user.id) }
+        }
+
+        when (user) {
+            is Patient -> supabase.from("patients").update({
+                set("has_insurance", user.hasInsurance)
+                set("allergies", user.allergies ?: "N/A")
+                set("medical_notes", user.medicalNotes ?: "N/A")
+            }) {
+                filter { eq("user_id", user.id) }
+            }
+            is Dentist -> supabase.from("dentists").update({
+                set("specialty", user.specialty)
+                // dentist_id is system-generated — never edited here
+            }) {
+                filter { eq("user_id", user.id) }
+            }
+            is Nurse -> Unit   // no nurse-exclusive editable fields
+        }
     }
 
-    override suspend fun deleteUser(user: User) {
+    override suspend fun softDeleteUser(userId: String) {
+        supabase.from("users").update({
+            set("is_deleted", true)
+            set("deleted_at", Instant.now())
+        }) { filter { eq("user_id", userId) } }
     }
 
     override suspend fun getUserById(userId: String): User? {

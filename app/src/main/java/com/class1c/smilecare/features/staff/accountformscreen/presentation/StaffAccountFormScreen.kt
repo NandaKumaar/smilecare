@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.em
 import com.class1c.smilecare.features.auth.register.presentation.RegisterEvent
 import com.class1c.smilecare.features.auth.register.presentation.RegisterField
+import com.class1c.smilecare.ui.components.DetailRow
 import com.class1c.smilecare.ui.components.NoticeCard
 import com.class1c.smilecare.ui.components.PrimaryButton
 import com.class1c.smilecare.ui.components.SectionTitle
@@ -77,16 +78,18 @@ fun StaffAccountFormScreen(
             )
         }
 
-        Text(
-            text = "Account role",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        SmileTabs(
-            options = listOf("Patient", "Dentist", "Nurse"),
-            selectedIndex = state.roleIndex,
-            onSelect = { onEvent(StaffAccountFormEvent.UpdateRoleIndex(it)) },
-        )
+        if (!isEditing) {
+            Text(
+                text = "Account role",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SmileTabs(
+                options = listOf("Patient", "Dentist", "Nurse"),
+                selectedIndex = state.roleIndex,
+                onSelect = { onEvent(StaffAccountFormEvent.UpdateRoleIndex(it)) },
+            )
+        }
 
         SectionTitle(title = "Account details")
 
@@ -107,14 +110,22 @@ fun StaffAccountFormScreen(
             onValueChange = { onEvent(StaffAccountFormEvent.UpdateDateOfBirth(it)) },
             onBlur = { onEvent(StaffAccountFormEvent.ValidateInput(StaffAccountFormField.DATEOFBIRTH)) },
             isError = state.invalidDateOfBirth != null,
-            errorText = state.invalidDateOfBirth
+            errorText = state.invalidDateOfBirth,
+            readOnly = isEditing,
         )
 
-        SmileTabs(
-            options = listOf("Female", "Male"),
-            selectedIndex = state.genderIndex,
-            onSelect = { onEvent(StaffAccountFormEvent.UpdateGender(it)) },
-        )
+        if (isEditing) {
+            DetailRow(
+                label = "Gender",
+                value = if (state.genderIndex == 0) "Female" else "Male",
+            )
+        } else {
+            SmileTabs(
+                options = listOf("Female", "Male"),
+                selectedIndex = state.genderIndex,
+                onSelect = { onEvent(StaffAccountFormEvent.UpdateGender(it)) },
+            )
+        }
 
         SmileTextField(
             label = "NRIC",
@@ -124,6 +135,7 @@ fun StaffAccountFormScreen(
             placeholder = "000000-00-0000",
             isError = state.invalidNric != null,
             errorText = state.invalidNric,
+            readOnly = isEditing,
         )
 
         SmileTextField(
@@ -176,40 +188,40 @@ fun StaffAccountFormScreen(
                 placeholder = "General Dentistry",
             )
         }
-        SmileTextField(
-            label = if (isEditing) "Password" else "Password *",
-            value = state.password,
-            onValueChange = { onEvent(StaffAccountFormEvent.UpdatePassword(it)) },
-            placeholder =
-                if (isEditing) "Leave blank to keep the current password"
-                else "At least 8 characters with a number",
-            onBlur = { onEvent(StaffAccountFormEvent.ValidateInput(StaffAccountFormField.PASSWORD)) },
-            isError = state.invalidPassword != null,
-            errorText = state.invalidPassword,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = PasswordVisualTransformation(),
-        )
+        if (!isEditing) {
+            SmileTextField(
+                label = "Password *",
+                value = state.password,
+                onValueChange = { onEvent(StaffAccountFormEvent.UpdatePassword(it)) },
+                placeholder = "At least 8 characters with a number",
+                onBlur = { onEvent(StaffAccountFormEvent.ValidateInput(StaffAccountFormField.PASSWORD)) },
+                isError = state.invalidPassword != null,
+                errorText = state.invalidPassword,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
+            )
 
-        SmileTextField(
-            label = if (isEditing) "Confirm password" else "Confirm password *",
-            value = state.confirmPassword,
-            onValueChange = { onEvent(StaffAccountFormEvent.UpdateConfirmPassword(state.password, it)) },
-            onBlur = { onEvent(StaffAccountFormEvent.ValidateInput(StaffAccountFormField.CONFIRMPASSWORD)) },
-            placeholder = "Re-enter your password",
-            isError = state.invalidConfirmPassword != null,
-            errorText = state.invalidConfirmPassword,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = PasswordVisualTransformation(),
-        )
+            SmileTextField(
+                label = "Confirm password *",
+                value = state.confirmPassword,
+                onValueChange = { onEvent(StaffAccountFormEvent.UpdateConfirmPassword(state.password, it)) },
+                onBlur = { onEvent(StaffAccountFormEvent.ValidateInput(StaffAccountFormField.CONFIRMPASSWORD)) },
+                placeholder = "Re-enter your password",
+                isError = state.invalidConfirmPassword != null,
+                errorText = state.invalidConfirmPassword,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
+            )
 
-        Text(
-            text = "The password must include:\n" +
-                    "- At least 8 characters\n" +
-                    "- At least a number\n" +
-                    "- At least a special character",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 3.em
-        )
+            Text(
+                text = "The password must include:\n" +
+                        "- At least 8 characters\n" +
+                        "- At least a number\n" +
+                        "- At least a special character",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 3.em
+            )
+        }
 
         SmileCard {
             PrimaryButton(

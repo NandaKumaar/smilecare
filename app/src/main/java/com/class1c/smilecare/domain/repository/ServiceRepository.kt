@@ -9,6 +9,6 @@ interface ServiceRepository {
 
     suspend fun listServices(): List<Service>
 
-    suspend fun deleteService(service: Service)
+    suspend fun deleteService(serviceID: String)
     suspend fun getServiceById(serviceId: String): Service?
 }

@@ -21,12 +21,10 @@ class UserAccountDetailsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UserAccountDetailsUIState>(UserAccountDetailsUIState())
     val uiState: StateFlow<UserAccountDetailsUIState> = _uiState.asStateFlow()
 
-    init {
-        // Navigation Compose puts the {staffId} route segment in the SavedStateHandle
-        // of this destination's ViewModel — that's the ID handed over by the card tap.
-        val userId = savedStateHandle.get<String>(Route.UserAccountDetails.ID_ARG).orEmpty()
-        _uiState.update { it.copy(userId = userId) }
+    private val userId: String = savedStateHandle.get<String>(Route.UserAccountDetails.ID_ARG).orEmpty()
 
+    fun refresh() {
+        _uiState.update { it.copy(userId = userId) }
         if (userId.isBlank()) {
             _uiState.update { it.copy(isLoading = false, error = "No account selected") }
         } else {
