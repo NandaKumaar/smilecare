@@ -52,13 +52,13 @@ import com.class1c.smilecare.features.manage.presentation.ManageClinicViewModel
 import com.class1c.smilecare.features.payments.presentation.PaymentsScreen
 import com.class1c.smilecare.features.patients.presentation.PatientDetailScreen
 import com.class1c.smilecare.features.user.presentation.UsersScreen
+import com.class1c.smilecare.features.profile.editprofile.presentation.EditProfileViewModel
 import com.class1c.smilecare.features.profile.presentation.DeleteAccountScreen
-import com.class1c.smilecare.features.profile.presentation.EditProfileScreen
+import com.class1c.smilecare.features.profile.editprofile.presentation.EditProfileScreen
 import com.class1c.smilecare.features.profile.presentation.ProfileScreen
 import com.class1c.smilecare.features.profile.presentation.ProfileViewModel
 import com.class1c.smilecare.features.schedule.presentation.ScheduleScreen
 import com.class1c.smilecare.features.schedule.presentation.ScheduleViewModel
-import com.class1c.smilecare.features.services.presentation.DeleteServiceScreen
 import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailScreen
 import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailViewModel
 import com.class1c.smilecare.features.services.servicesformscreen.presentation.ServiceFormScreen
@@ -736,7 +736,7 @@ fun SmileCareNavHost(
             ProfileScreen(
                 state = state,
                 onEditProfileClick = {
-                    navController.navigate(Route.EditProfile.path)
+                    navController.navigate(Route.EditProfile.create(state.user?.id.orEmpty()))
                 },
                 onChangePasswordClick = {},
                 onDeleteAccountClick = {},
@@ -751,15 +751,20 @@ fun SmileCareNavHost(
         }
 
         composable(Route.EditProfile.path) {
+            val viewModel: EditProfileViewModel = hiltViewModel()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+
             EditProfileScreen(
-                role = role,
+                state = state,
+                event = viewModel::onEvent,
                 onBackClick = {
                     navController.popBackStack()
                 },
-                onSaveClick = {
-                    navController.popBackStack()
-                },
             )
+
+            LaunchedEffect(state.saved) {
+                if (state.saved) navController.popBackStack()
+            }
         }
 
         composable(Route.DeleteAccount.path) {

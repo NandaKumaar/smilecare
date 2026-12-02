@@ -331,6 +331,7 @@ private fun StepTwo(state: BookAppointmentUIState, onEvent: (BookAppointmentEven
             NoticeCard(text = "This day is fully booked. Please try another date or dentist.")
         }
     }
+
     if (state.invalidTime != null) {
         Text(
             text = state.invalidTime,

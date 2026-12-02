@@ -232,7 +232,7 @@ class StaffAccountFormViewModel @Inject constructor(
                             id = state.userId,
                             name = state.fullName,
                             email = state.email,
-                            password = "",   // blank = keep existing; repo skips the column
+                            password = "",   // blank = keep the same password
                             nric = state.nric,
                             phoneNo = state.phoneNo,
                             dateOfBirth = state.dateOfBirth,
@@ -306,9 +306,9 @@ class StaffAccountFormViewModel @Inject constructor(
     }
     private fun validateDateOfBirth(dateOfBirth: String): String? {
         val dateOfBirthFormat = Regex("""^(?:(?:0[1-9]|[12]\d|3[01])/(?:0[13578]|1[02])|(?:0[1-9]|[12]\d|30)/(?:0[469]|11)|(?:0[1-9]|1\d|2[0-8])/02)/\d{4}$|^(?:29/02/(?:[02468][048]|[13579][26]))$""")
-        if (dateOfBirth.isEmpty()) return "Date of Birth cannot be empty."
-        else if (dateOfBirth.matches(dateOfBirthFormat)) return null
-        else return "Invalid date. Apply the format. Example: 24/12/2000"
+        return if (dateOfBirth.isEmpty()) "Date of Birth cannot be empty."
+        else if (dateOfBirth.matches(dateOfBirthFormat)) null
+        else "Invalid date. Apply the format. Example: 24/12/2000"
     }
     private fun validateGender(genderIndex: Int): String? {
         return null

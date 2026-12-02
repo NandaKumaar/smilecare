@@ -1,4 +1,4 @@
-package com.class1c.smilecare.features.profile.presentation
+package com.class1c.smilecare.features.profile.editprofile.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,14 +32,9 @@ import com.class1c.smilecare.ui.components.StatusTone
  */
 @Composable
 fun EditProfileScreen(
-    role: UserRole = UserRole.PATIENT,
-    showError: Boolean = false,
-    genderIndex: Int = 0,
-    insured: Boolean = true,
-    onGenderChange: (Int) -> Unit = {},
-    onInsuredChange: (Boolean) -> Unit = {},
+    state: EditProfileUIState,
+    event: (EditProfileEvent) -> Unit,
     onBackClick: () -> Unit = {},
-    onSaveClick: () -> Unit = {},
 ) {
     SmileScreen(
         title = "Edit profile",
@@ -61,30 +56,19 @@ fun EditProfileScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (showError) {
-            NoticeCard(
-                text = "Please check the highlighted fields below.",
-                title = "A few details need your attention",
-                tone = StatusTone.DANGER,
-            )
+        state.error?.let { error ->
+            NoticeCard(text = error, tone = StatusTone.DANGER)
         }
 
         SmileTextField(
             label = "Full name *",
-            value = "",
+            value = state.fullName,
+            readOnly = true,
             placeholder = "Full name",
-            isError = showError,
-            errorText = if (showError) "Name must contain letters only" else null,
+            isError = state.invalidName != null,
+            errorText = state.invalidName,
         )
-        if (role == UserRole.PATIENT) {
-            SmileTextField(
-                label = "Age *",
-                value = "",
-                placeholder = "00",
-                isError = showError,
-                errorText = if (showError) "Age must be between 1 and 120" else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
+        if (state.role == UserRole.PATIENT) {
             Text(
                 text = "Gender *",
                 style = MaterialTheme.typography.labelMedium,
@@ -92,80 +76,45 @@ fun EditProfileScreen(
             )
             SmileTabs(
                 options = listOf("Male", "Female"),
-                selectedIndex = genderIndex,
-                onSelect = onGenderChange,
+                selectedIndex = state.genderIndex,
+                onSelect = { event(EditProfileEvent.UpdateGender(it)) },
             )
             SmileTextField(
                 label = "NRIC *",
-                value = "",
+                value = state.nric,
+                readOnly = true,
                 placeholder = "000000-00-0000",
-                isError = showError,
-                errorText = if (showError) "Invalid NRIC format" else null,
             )
         }
         SmileTextField(
             label = "Email *",
-            value = "",
+            value = state.email,
+            onValueChange = { event(EditProfileEvent.UpdateEmail(it)) },
+            onBlur = { event(EditProfileEvent.ValidateInput(EditProfileField.EMAIL)) },
             placeholder = "email@example.com",
-            isError = showError,
-            errorText = if (showError) "Email already registered" else null,
+            isError = state.invalidEmail != null,
+            errorText = state.invalidEmail,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )
         SmileTextField(
             label = "Phone *",
-            value = "",
+            value = state.phoneNo,
+            onValueChange = { event(EditProfileEvent.UpdatePhoneNo(it)) },
+            onBlur = { event(EditProfileEvent.ValidateInput(EditProfileField.PHONENO)) },
             placeholder = "000-000 0000",
-            isError = showError,
-            errorText = if (showError) "Phone number is invalid" else null,
+            isError = state.invalidPhoneNo != null,
+            errorText = state.invalidPhoneNo,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         )
-        if (role == UserRole.DENTIST) {
-            SmileTextField(
-                label = "Specialisation",
-                value = "",
-                placeholder = "General Dentistry",
-            )
-        }
-        if (role == UserRole.NURSE) {
-            SmileTextField(
-                label = "Employee ID",
-                value = "",
-                placeholder = "Error text",
-            )
-            SmileTextField(
-                label = "Branch",
-                value = "",
-                placeholder = "Error text",
-            )
-        }
-        SmileTextField(
-            label = "Password",
-            value = "",
-            placeholder = "Leave blank to keep current password",
-            isError = showError,
-            errorText = if (showError) {
-                "Password must be at least 8 characters with a number"
-            } else {
-                null
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = PasswordVisualTransformation(),
-        )
-        SmileTextField(
-            label = "Confirm password",
-            value = "",
-            placeholder = "Confirm only if changing your password",
-            isError = showError,
-            errorText = if (showError) "Passwords do not match" else null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = PasswordTransformation,
-        )
-
-        if (role == UserRole.PATIENT) {
+        if (state.role == UserRole.PATIENT) {
             SmileTextField(
                 label = "Allergies (optional)",
-                value = "",
-                placeholder = "Write 'none' if no allergies",
+                value = state.allergies,
+                onValueChange = { event(EditProfileEvent.UpdateAllergies(it)) },
+                onBlur = { event(EditProfileEvent.ValidateInput(EditProfileField.ALLERGIES)) },
+                placeholder = "Leave empty if no allergies",
+                isError = state.invalidAllergies != null,
+                errorText = state.invalidAllergies,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -187,16 +136,17 @@ fun EditProfileScreen(
                     )
                 }
                 Switch(
-                    checked = insured,
-                    onCheckedChange = onInsuredChange,
+                    checked = state.hasInsurance,
+                    onCheckedChange = { event(EditProfileEvent.ToggleHasInsurance) },
                 )
             }
         }
 
         PrimaryButton(
             text = "Save changes",
-            onClick = onSaveClick,
+            onClick = { event(EditProfileEvent.SaveProfile) },
             leadingIcon = Icons.Filled.Check,
+            enabled = !state.isSaving,
         )
         Text(
             text = "Your personal information stays private and secure.",
