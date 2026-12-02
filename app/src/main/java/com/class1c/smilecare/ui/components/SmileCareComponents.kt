@@ -369,6 +369,7 @@ fun SmileTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     singleLine: Boolean = true,
     minLines: Int = 1,
+    readOnly: Boolean = false,
 ) {
     var wasFocused by remember { mutableStateOf(false) }
 
@@ -392,6 +393,7 @@ fun SmileTextField(
                 }
             },
             isError = isError,
+            readOnly = readOnly,
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
             singleLine = singleLine,

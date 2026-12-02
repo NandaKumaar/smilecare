@@ -380,6 +380,11 @@ fun SmileCareNavHost(
         composable(Route.Patients.path) {
             val viewModel: UsersViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(Unit) {
+                viewModel.refresh()
+            }
+
             UsersScreen(
                 role = role,
                 state = state,
@@ -457,11 +462,13 @@ fun SmileCareNavHost(
                 onEditClick = {
                     navController.navigate(Route.ServiceForm.create(state.serviceId))
                 },
+                onEvent = viewModel::onEvent,
                 onToggleActiveClick = {},
-                onDeleteClick = {
-                    navController.navigate(Route.DeleteService.create(state.serviceId))
-                },
             )
+
+            LaunchedEffect(state.deleted) {
+                if (state.deleted) navController.popBackStack()
+            }
         }
 
         composable(Route.ServiceForm.path) { backStackEntry ->
@@ -484,27 +491,14 @@ fun SmileCareNavHost(
             )
         }
 
-        composable(Route.DeleteService.path) { backStackEntry ->
-            val serviceId = backStackEntry.arguments
-                ?.getString(Route.DeleteService.ID_ARG)
-                ?: "new"
-            DeleteServiceScreen(
-                onBackClick = {
-                    navController.popBackStack()
-                },
-                onKeepClick = {
-                    navController.popBackStack()
-                },
-                onDeactivateClick = {},
-                onDeleteClick = {
-                    navController.popBackStack()
-                },
-            )
-        }
-
         composable(Route.StaffAccounts.path) {
             val viewModel: UsersViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(Unit) {
+                viewModel.refresh()
+            }
+
             UsersScreen(
                 role = role,
                 state = state,
@@ -522,6 +516,10 @@ fun SmileCareNavHost(
         composable(Route.UserAccountDetails.path) {
             val viewModel: UserAccountDetailsViewModel = hiltViewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(Unit) {
+                viewModel.refresh()
+            }
 
             UserAccountDetailsScreen(
                 state = state,
@@ -543,6 +541,11 @@ fun SmileCareNavHost(
             val staffId = backStackEntry.arguments
                 ?.getString(Route.StaffAccountForm.ID_ARG)
                 ?: "new"
+
+            LaunchedEffect(state.isRegistered) {
+                if (state.isRegistered) navController.popBackStack()
+            }
+
             StaffAccountFormScreen(
                 state = state,
                 onEvent = viewModel::onEvent,

@@ -4,8 +4,8 @@ data class ServiceFormUIState(
     val serviceId: String = "",
     val name: String = "",
     val description: String = "",
-    val price: String = "0.00",
-    val duration: String = "0",
+    val price: String = "",
+    val duration: String = "",
     val isActive: Boolean = false,
 
     // errors:

@@ -59,8 +59,12 @@ class ServiceRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun deleteService(service: Service) {
-        TODO("Not yet implemented")
+    override suspend fun deleteService(serviceID: String) {
+        supabase.from("services").delete {
+            filter {
+                eq("service_id", serviceID)
+            }
+        }
     }
 
     override suspend fun getServiceById(serviceId: String): Service? {

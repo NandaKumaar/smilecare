@@ -24,11 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.class1c.smilecare.features.services.servicedetail.presentation.ServiceDetailEvent
 import com.class1c.smilecare.domain.model.user.UserRole
 import com.class1c.smilecare.ui.components.NoticeCard
 import com.class1c.smilecare.ui.components.OutlineButton
 import com.class1c.smilecare.ui.components.PrimaryButton
 import com.class1c.smilecare.ui.components.SectionTitle
+import com.class1c.smilecare.ui.components.SmileAlertDialog
 import com.class1c.smilecare.ui.components.SmileCard
 import com.class1c.smilecare.ui.components.SmileScreen
 import com.class1c.smilecare.ui.components.StatusPill
@@ -46,8 +48,8 @@ fun ServiceDetailScreen(
     onBackClick: () -> Unit = {},
     onBookClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
+    onEvent: (ServiceDetailEvent) -> Unit,
     onToggleActiveClick: () -> Unit = {},
-    onDeleteClick: () -> Unit = {},
 ) {
     SmileScreen(
         title = "Service details",
@@ -156,12 +158,31 @@ fun ServiceDetailScreen(
                 )
                 TextAction(
                     text = "Delete service",
-                    onClick = onDeleteClick,
+                    onClick = { onEvent(ServiceDetailEvent.RequestDelete) },
                     color = MaterialTheme.colorScheme.error,
                     icon = Icons.Filled.Delete,
                 )
             }
         }
+    }
+
+    if (state.showDeleteDialog) {
+        SmileAlertDialog(
+            title = "Delete ${state.service?.serviceName ?: "this service"}?",
+            message = "This removes the service from the catalogue. Past invoices and treatment records are not changed.",
+            confirmLabel = if (state.isDeleting) "Deleting…" else "Delete",
+            dismissLabel = "Cancel",
+            tone = StatusTone.DANGER,
+            onConfirmClick = { onEvent(ServiceDetailEvent.ConfirmDelete) },
+            onDismissClick = { onEvent(ServiceDetailEvent.DismissDelete) },
+            extraContent = {
+                NoticeCard(
+                    text = "Deactivating instead keeps the service on record while preventing new bookings.",
+                    title = "Keep invoice history intact",
+                    tone = StatusTone.WARNING,
+                )
+            },
+        )
     }
 }
 
