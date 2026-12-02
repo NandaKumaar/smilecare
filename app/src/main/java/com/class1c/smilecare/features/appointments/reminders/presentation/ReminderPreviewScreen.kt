@@ -1,4 +1,4 @@
-package com.class1c.smilecare.features.appointments.presentation
+package com.class1c.smilecare.features.appointments.reminders.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.class1c.smilecare.ui.components.ReminderNotificationCard
 import com.class1c.smilecare.ui.components.SmileScreen
 import com.class1c.smilecare.ui.components.TextAction
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Presentation-only mock of the device notification shade. It exists to
@@ -40,9 +43,11 @@ import com.class1c.smilecare.ui.components.TextAction
  */
 @Composable
 fun ReminderPreviewScreen(
+    state: RemindersUIState,
     onBackClick: () -> Unit = {},
     onViewClick: () -> Unit = {},
 ) {
+    val now = LocalDateTime.now()
     SmileScreen(
         title = "Notification preview",
         onBackClick = onBackClick,
@@ -58,12 +63,12 @@ fun ReminderPreviewScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "00:00",
+                        text = now.format(DateTimeFormatter.ofPattern("HH:mm")),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Light,
                     )
                     Text(
-                        text = "DAY, DD MONTH YYYY",
+                        text = now.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.ENGLISH)).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -128,13 +133,15 @@ fun ReminderPreviewScreen(
                     fontWeight = FontWeight.Medium,
                 )
 
-                ReminderNotificationCard(
-                    message = "Reminder: Service name tomorrow at 00:00 AM with Dentist name",
-                    onActionClick = onViewClick,
-                )
+                if (state.remindersEnabled) {
+                    ReminderNotificationCard(
+                        message = state.previewMessage(),
+                        onActionClick = onViewClick,
+                    )
+                }
 
                 Text(
-                    text = "Your notifications are up to date.",
+                    text = if (state.remindersEnabled) "Your notifications are up to date." else "Reminders are turned off.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

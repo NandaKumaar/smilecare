@@ -1,7 +1,6 @@
 package com.class1c.smilecare.features.appointments.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,12 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -27,10 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.class1c.smilecare.domain.model.AppointmentStatus
 import com.class1c.smilecare.domain.model.user.UserRole
+import com.class1c.smilecare.features.appointments.components.LoadingRow
+import com.class1c.smilecare.features.appointments.components.formatDate
+import com.class1c.smilecare.features.appointments.components.formatTime
+import com.class1c.smilecare.features.appointments.components.serviceNames
+import com.class1c.smilecare.features.appointments.components.statusLabel
+import com.class1c.smilecare.features.appointments.components.statusTone
 import com.class1c.smilecare.navigation.Route
 import com.class1c.smilecare.ui.components.AppointmentSummaryCard
-import com.class1c.smilecare.ui.components.HoursNote
+import com.class1c.smilecare.ui.components.EmptyState
+import com.class1c.smilecare.features.appointments.components.ClinicHoursNote
 import com.class1c.smilecare.ui.components.NoticeCard
 import com.class1c.smilecare.ui.components.SectionTitle
 import com.class1c.smilecare.ui.components.SmileCard
@@ -40,14 +47,14 @@ import com.class1c.smilecare.ui.components.StatusTone
 import com.class1c.smilecare.ui.components.TextAction
 
 /**
- * Appointment list. The tab index is hoisted so the screen stays stateless;
- * the same destination renders the patient, dentist or reception view.
+ * Appointment list. The same destination renders the patient, dentist or nurse view,
+ * the ViewModel already filters the list by who is logged in.
  */
 @Composable
 fun AppointmentsScreen(
     role: UserRole,
-    selectedTab: Int = 0,
-    onTabChange: (Int) -> Unit = {},
+    state: AppointmentsUIState,
+    onEvent: (AppointmentsEvent) -> Unit,
     onAppointmentClick: (String) -> Unit = {},
     onBookClick: () -> Unit = {},
     onRemindersClick: () -> Unit = {},
@@ -59,24 +66,41 @@ fun AppointmentsScreen(
         UserRole.DENTIST -> "My schedule"
         else -> "All appointments"
     }
+    // dentists do not book appointments, only patients and the nurse
+    val canBook = role != UserRole.DENTIST
+
+    // upcoming = still scheduled, past = completed, cancelled = cancelled
+    val visible = state.appointments.filter { appointment ->
+        when (state.selectedTab) {
+            1 -> appointment.status == AppointmentStatus.COMPLETED
+            2 -> appointment.status == AppointmentStatus.CANCELLED
+            else -> appointment.status == AppointmentStatus.SCHEDULED
+        }
+    }.let { list ->
+        // newest first for the history tabs
+        if (state.selectedTab == 0) list else list.reversed()
+    }
+
     SmileScreen(
         role = role,
         currentRoute = Route.Appointments,
         title = title,
         onNavigate = onNavigate,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onBookClick,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                    )
-                },
-                text = { Text("Book") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
+            if (canBook) {
+                ExtendedFloatingActionButton(
+                    onClick = onBookClick,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text("Book") },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
         },
     ) {
         Text(
@@ -88,77 +112,89 @@ fun AppointmentsScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Appointment reminders",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-            )
-            TextAction(
-                text = "Manage",
-                onClick = onRemindersClick,
-                icon = Icons.Filled.Notifications,
-            )
+        if (role == UserRole.PATIENT) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Appointment reminders",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+                TextAction(
+                    text = "Manage",
+                    onClick = onRemindersClick,
+                    icon = Icons.Filled.Notifications,
+                )
+            }
         }
 
         SmileTabs(
             options = listOf("Upcoming", "Past", "Cancelled"),
-            selectedIndex = selectedTab,
-            onSelect = onTabChange,
+            selectedIndex = state.selectedTab,
+            onSelect = { onEvent(AppointmentsEvent.SwitchTab(it)) },
         )
 
-        val visible = when (selectedTab) {
-            1 -> pastAppointments
-            2 -> cancelledAppointments
-            else -> upcomingAppointments
-        }
         SectionTitle(
-            title = when (role) {
-                UserRole.PATIENT -> when (selectedTab) {
-                    1 -> "Your past visits"
-                    2 -> "Cancelled appointments"
-                    else -> "Your next visits"
-                }
-
-                UserRole.DENTIST -> "Today's schedule"
-                else -> "All visits"
+            title = when (state.selectedTab) {
+                1 -> if (role == UserRole.PATIENT) "Your past visits" else "Completed visits"
+                2 -> "Cancelled appointments"
+                else -> if (role == UserRole.PATIENT) "Your next visits" else "Upcoming visits"
             },
         )
-        Text(
-            text = "${visible.size} appointments",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
 
-        visible.forEach { appointment ->
-            AppointmentSummaryCard(
-                appointmentId = appointment.appointmentId,
-                status = appointment.status,
-                statusTone = appointment.statusTone,
-                title = if (role == UserRole.PATIENT) {
-                    appointment.service
-                } else {
-                    appointment.patient
-                },
-                subtitle = if (role == UserRole.PATIENT) null else appointment.service,
-                dentistName = appointment.dentist,
-                date = appointment.date,
-                time = appointment.time,
-                onClick = { onAppointmentClick(appointment.appointmentId) },
-            )
-        }
-
-        if (visible.isEmpty()) {
+        if (state.isLoading) {
+            LoadingRow(text = "Loading appointments...")
+        } else if (state.errorMessage != null) {
             NoticeCard(
-                text = "No appointments to show. Your next healthy smile can start here.",
+                text = state.errorMessage,
+                title = "Could not load appointments",
+                tone = StatusTone.DANGER,
             )
+            TextAction(
+                text = "Try again",
+                onClick = { onEvent(AppointmentsEvent.Refresh) },
+            )
+        } else if (visible.isEmpty()) {
+            EmptyState(
+                title = "No appointments here",
+                message = if (state.selectedTab == 0 && canBook) {
+                    "No appointments to show. Your next healthy smile can start here."
+                } else {
+                    "Nothing to show in this tab yet."
+                },
+                icon = Icons.Filled.CalendarMonth,
+                actionLabel = if (state.selectedTab == 0 && canBook) "Book now" else null,
+                onActionClick = onBookClick,
+            )
+        } else {
+            Text(
+                text = "${visible.size} appointments",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            visible.forEach { appointment ->
+                AppointmentSummaryCard(
+                    appointmentId = appointment.appointmentID,
+                    status = statusLabel(appointment.status),
+                    statusTone = statusTone(appointment.status),
+                    title = if (role == UserRole.PATIENT) {
+                        serviceNames(appointment)
+                    } else {
+                        appointment.patientName
+                    },
+                    subtitle = if (role == UserRole.PATIENT) null else serviceNames(appointment),
+                    dentistName = appointment.dentistName,
+                    date = formatDate(appointment.date),
+                    time = formatTime(appointment.startTime),
+                    onClick = { onAppointmentClick(appointment.appointmentID) },
+                )
+            }
         }
 
-        if (selectedTab == 2) {
+        if (state.selectedTab == 2) {
             NoticeCard(
                 text = "Cancelled appointments stay in your history. No records are deleted.",
             )
@@ -206,67 +242,7 @@ fun AppointmentsScreen(
             }
         }
 
-        HoursNote()
+        ClinicHoursNote()
         Spacer(Modifier.height(72.dp))
     }
 }
-
-private data class AppointmentPreview(
-    val appointmentId: String,
-    val service: String,
-    val dentist: String,
-    val patient: String,
-    val date: String,
-    val time: String,
-    val status: String,
-    val statusTone: StatusTone,
-)
-
-private val upcomingAppointments = listOf(
-    AppointmentPreview(
-        appointmentId = "APT-0001",
-        service = "Service name",
-        dentist = "Dentist name",
-        patient = "Patient name",
-        date = "DD/MM/YY",
-        time = "00:00 AM",
-        status = "Scheduled",
-        statusTone = StatusTone.INFO,
-    ),
-    AppointmentPreview(
-        appointmentId = "APT-0002",
-        service = "Service name",
-        dentist = "Dentist name",
-        patient = "Patient name",
-        date = "DD/MM/YY",
-        time = "00:00 PM",
-        status = "Scheduled",
-        statusTone = StatusTone.INFO,
-    ),
-)
-
-private val pastAppointments = listOf(
-    AppointmentPreview(
-        appointmentId = "APT-0003",
-        service = "Service name",
-        dentist = "Dentist name",
-        patient = "Patient name",
-        date = "DD/MM/YY",
-        time = "00:00 AM",
-        status = "Completed",
-        statusTone = StatusTone.SUCCESS,
-    ),
-)
-
-private val cancelledAppointments = listOf(
-    AppointmentPreview(
-        appointmentId = "APT-0004",
-        service = "Service name",
-        dentist = "Dentist name",
-        patient = "Patient name",
-        date = "DD/MM/YY",
-        time = "00:00 PM",
-        status = "Cancelled",
-        statusTone = StatusTone.NEUTRAL,
-    ),
-)

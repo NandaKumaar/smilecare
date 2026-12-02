@@ -1,33 +1,31 @@
 package com.class1c.smilecare.features.schedule.presentation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.class1c.smilecare.domain.model.Appointment
+import com.class1c.smilecare.domain.model.AppointmentStatus
 import com.class1c.smilecare.domain.model.user.UserRole
+import com.class1c.smilecare.features.appointments.components.DateChips
+import com.class1c.smilecare.features.appointments.components.LoadingRow
+import com.class1c.smilecare.features.appointments.components.serviceNames
+import com.class1c.smilecare.features.appointments.components.statusLabel
+import com.class1c.smilecare.features.appointments.components.statusTone
 import com.class1c.smilecare.navigation.Route
-import com.class1c.smilecare.ui.components.AppointmentSummaryCard
-import com.class1c.smilecare.ui.components.HoursNote
+import com.class1c.smilecare.ui.components.EmptyState
+import com.class1c.smilecare.features.appointments.components.ClinicHoursNote
 import com.class1c.smilecare.ui.components.InfoLine
 import com.class1c.smilecare.ui.components.NoticeCard
 import com.class1c.smilecare.ui.components.SectionTitle
@@ -36,19 +34,29 @@ import com.class1c.smilecare.ui.components.SmileScreen
 import com.class1c.smilecare.ui.components.StatusPill
 import com.class1c.smilecare.ui.components.StatusTone
 import com.class1c.smilecare.ui.components.TextAction
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * Dentist day view. The selected day is hoisted; appointments stay sample
- * presentation data until a ViewModel supplies them.
+ * Dentist day view. Shows the next 7 days, tapping a day shows that day's appointments.
  */
 @Composable
 fun ScheduleScreen(
     role: UserRole = UserRole.DENTIST,
-    selectedDay: Int = 4,
-    onDaySelect: (Int) -> Unit = {},
+    state: ScheduleUIState,
+    onEvent: (ScheduleEvent) -> Unit,
     onAppointmentClick: (String) -> Unit = {},
     onNavigate: (Route) -> Unit = {},
 ) {
+    val today = LocalDate.now()
+    val selected = LocalDate.parse(state.selectedDate)
+    // cancelled ones are hidden, they are not part of the dentist's day anymore
+    val dayAppointments = state.appointments
+        .filter { it.date == state.selectedDate && it.status != AppointmentStatus.CANCELLED }
+        .sortedBy { it.startTime }
+
     SmileScreen(
         role = role,
         currentRoute = Route.Schedule,
@@ -61,31 +69,53 @@ fun ScheduleScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "MONTH YYYY",
+                text = selected.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            StatusPill(text = "Today", tone = StatusTone.INFO)
+            if (selected == today) {
+                StatusPill(text = "Today", tone = StatusTone.INFO)
+            } else {
+                TextAction(text = "Today", onClick = { onEvent(ScheduleEvent.SelectDate(today.toString())) })
+            }
         }
 
-        WeekStrip(
-            selectedDay = selectedDay,
-            onDaySelect = onDaySelect,
+        DateChips(
+            dates = (0..6).map { today.plusDays(it.toLong()) },
+            selectedDate = state.selectedDate,
+            onSelect = { onEvent(ScheduleEvent.SelectDate(it)) },
         )
 
-        SectionTitle(title = "Today's appointments")
-        Text(
-            text = "0 appointments",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        HoursNote()
+        SectionTitle(title = if (selected == today) "Today's appointments" else "Appointments")
+        ClinicHoursNote()
 
-        scheduleAppointments.forEach { appointment ->
-            TimelineRow(
-                appointment = appointment,
-                onClick = { onAppointmentClick(appointment.appointmentId) },
+        if (state.isLoading) {
+            LoadingRow(text = "Loading schedule...")
+        } else if (state.errorMessage != null) {
+            NoticeCard(
+                text = state.errorMessage,
+                title = "Could not load your schedule",
+                tone = StatusTone.DANGER,
             )
+            TextAction(text = "Try again", onClick = { onEvent(ScheduleEvent.Refresh) })
+        } else if (dayAppointments.isEmpty()) {
+            EmptyState(
+                title = "No appointments",
+                message = "Nothing booked for this day.",
+                icon = Icons.Filled.CalendarMonth,
+            )
+        } else {
+            Text(
+                text = "${dayAppointments.size} appointments",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            dayAppointments.forEach { appointment ->
+                TimelineRow(
+                    appointment = appointment,
+                    onClick = { onAppointmentClick(appointment.appointmentID) },
+                )
+            }
         }
 
         NoticeCard(
@@ -95,73 +125,11 @@ fun ScheduleScreen(
 }
 
 @Composable
-private fun WeekStrip(
-    selectedDay: Int,
-    onDaySelect: (Int) -> Unit,
-) {
-    val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        days.forEachIndexed { index, label ->
-            val day = index + 2
-            val selected = day == selectedDay
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onDaySelect(day) },
-                shape = RoundedCornerShape(12.dp),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                ),
-                tonalElevation = 0.dp,
-            ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                    Text(
-                        text = day.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TimelineRow(
-    appointment: ScheduleAppointment,
+    appointment: Appointment,
     onClick: () -> Unit,
 ) {
+    val time = LocalTime.parse(appointment.startTime)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -171,12 +139,12 @@ private fun TimelineRow(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = appointment.time,
+                text = time.format(DateTimeFormatter.ofPattern("h:mm", Locale.ENGLISH)),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = appointment.meridiem,
+                text = time.format(DateTimeFormatter.ofPattern("a", Locale.ENGLISH)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -188,14 +156,14 @@ private fun TimelineRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = appointment.patient,
+                    text = appointment.patientName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
-                StatusPill(text = appointment.status, tone = appointment.tone)
+                StatusPill(text = statusLabel(appointment.status), tone = statusTone(appointment.status))
             }
             Text(
-                text = appointment.service,
+                text = serviceNames(appointment),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -206,68 +174,10 @@ private fun TimelineRow(
             ) {
                 InfoLine(
                     icon = Icons.Filled.CalendarMonth,
-                    text = "Room ${appointment.room} · 1 hour",
+                    text = "1 hour · ${appointment.appointmentID}",
                 )
-                if (appointment.current) {
-                    TextAction(text = "View", onClick = onClick)
-                }
+                TextAction(text = "View", onClick = onClick)
             }
         }
     }
 }
-
-private data class ScheduleAppointment(
-    val appointmentId: String,
-    val time: String,
-    val meridiem: String,
-    val patient: String,
-    val service: String,
-    val status: String,
-    val tone: StatusTone,
-    val room: Int,
-    val current: Boolean = false,
-)
-
-private val scheduleAppointments = listOf(
-    ScheduleAppointment(
-        appointmentId = "APT-0001",
-        time = "00:00",
-        meridiem = "AM",
-        patient = "Patient name",
-        service = "Service name",
-        status = "Completed",
-        tone = StatusTone.SUCCESS,
-        room = 1,
-    ),
-    ScheduleAppointment(
-        appointmentId = "APT-0002",
-        time = "00:00",
-        meridiem = "AM",
-        patient = "Patient name",
-        service = "Service name",
-        status = "Scheduled",
-        tone = StatusTone.INFO,
-        room = 1,
-        current = true,
-    ),
-    ScheduleAppointment(
-        appointmentId = "APT-0003",
-        time = "00:00",
-        meridiem = "PM",
-        patient = "Patient name",
-        service = "Service name",
-        status = "Scheduled",
-        tone = StatusTone.INFO,
-        room = 2,
-    ),
-    ScheduleAppointment(
-        appointmentId = "APT-0004",
-        time = "00:00",
-        meridiem = "PM",
-        patient = "Patient name",
-        service = "Service name",
-        status = "Scheduled",
-        tone = StatusTone.INFO,
-        room = 2,
-    ),
-)

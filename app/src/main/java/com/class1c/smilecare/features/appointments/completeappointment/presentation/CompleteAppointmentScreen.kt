@@ -1,4 +1,4 @@
-package com.class1c.smilecare.features.appointments.presentation
+package com.class1c.smilecare.features.appointments.completeappointment.presentation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,12 +20,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.class1c.smilecare.domain.model.user.UserRole
+import com.class1c.smilecare.domain.model.Appointment
+import com.class1c.smilecare.domain.model.AppointmentStatus
+import com.class1c.smilecare.domain.model.Service
+import com.class1c.smilecare.features.appointments.components.LoadingRow
+import com.class1c.smilecare.features.appointments.components.formatDate
+import com.class1c.smilecare.features.appointments.components.formatPrice
+import com.class1c.smilecare.features.appointments.components.formatTime
 import com.class1c.smilecare.ui.components.Avatar
 import com.class1c.smilecare.ui.components.NoticeCard
 import com.class1c.smilecare.ui.components.PrimaryButton
@@ -38,50 +45,49 @@ import com.class1c.smilecare.ui.components.StatusTone
 import com.class1c.smilecare.ui.components.SuccessBanner
 
 /**
- * Dentist completion form. Selected services and notes are hoisted, and the
- * success/error variants share the same destination.
+ * Completion form used by the dentist (and nurse). The services ticked here replace
+ * the booked service and are what reception uses for the invoice.
  */
 @Composable
 fun CompleteAppointmentScreen(
-    selectedServices: List<String> = listOf("Service name"),
-    onServiceToggle: (String) -> Unit = {},
-    showError: Boolean = false,
-    isComplete: Boolean = false,
+    appointmentId: String,
+    state: CompleteAppointmentUIState,
+    onEvent: (CompleteAppointmentEvent) -> Unit,
     onBackClick: () -> Unit = {},
-    onConfirmClick: () -> Unit = {},
 ) {
+    LaunchedEffect(appointmentId) {
+        onEvent(CompleteAppointmentEvent.Load(appointmentId))
+    }
+
+    val selectedServices = state.services.filter { it.serviceID in state.selectedServiceIds }
+    val total = selectedServices.sumOf { it.price.toDouble() }.toFloat()
+
     SmileScreen(
         title = "Complete appointment",
         onBackClick = onBackClick,
     ) {
-        if (isComplete) {
+        val appointment = state.appointment
+
+        if (state.isLoading) {
+            LoadingRow(text = "Loading appointment...")
+            return@SmileScreen
+        }
+        if (appointment == null) {
+            NoticeCard(
+                text = state.errorMessage ?: "This appointment could not be found.",
+                title = "Could not load this appointment",
+                tone = StatusTone.DANGER,
+            )
+            return@SmileScreen
+        }
+
+        if (state.isComplete) {
             SuccessBanner("Appointment completed. Sent to reception for invoicing.")
-            SmileCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Avatar(initials = "PN", size = 48.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Patient name",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "DD/MM/YY · 00:00 AM",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    StatusPill(text = "Completed", tone = StatusTone.SUCCESS)
-                }
-            }
+            PatientHeader(appointment = appointment, statusText = "Completed", tone = StatusTone.SUCCESS)
             SectionTitle(title = "Services rendered")
             SmileCard {
                 Text(
-                    text = "Service name · Service name",
+                    text = selectedServices.joinToString(" · ") { it.serviceName },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -89,7 +95,7 @@ fun CompleteAppointmentScreen(
             SectionTitle(title = "Clinical notes")
             SmileCard {
                 Text(
-                    text = "Error text",
+                    text = state.clinicalNotes.ifBlank { "No notes." },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -103,31 +109,16 @@ fun CompleteAppointmentScreen(
             return@SmileScreen
         }
 
-        SmileCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Avatar(initials = "PN", size = 48.dp)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = "Patient name",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "DD/MM/YY · 00:00 AM",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                StatusPill(text = "Scheduled", tone = StatusTone.INFO)
-            }
+        PatientHeader(appointment = appointment, statusText = "Scheduled", tone = StatusTone.INFO)
+
+        if (state.errorMessage != null) {
+            NoticeCard(
+                text = state.errorMessage,
+                title = "We couldn't complete this appointment",
+                tone = StatusTone.DANGER,
+            )
         }
+        if (appointment.status != AppointmentStatus.SCHEDULED) return@SmileScreen
 
         Text(
             text = "Every detail helps us care.",
@@ -140,25 +131,17 @@ fun CompleteAppointmentScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        if (showError) {
-            NoticeCard(
-                text = "Please check the highlighted details below.",
-                title = "We couldn't complete this appointment",
-                tone = StatusTone.DANGER,
-            )
-        }
-
         SectionTitle(title = "Services rendered *")
-        serviceOptions.forEach { service ->
+        state.services.forEach { service ->
             SelectableServiceRow(
-                name = service,
-                selected = selectedServices.contains(service),
-                onClick = { onServiceToggle(service) },
+                service = service,
+                selected = service.serviceID in state.selectedServiceIds,
+                onClick = { onEvent(CompleteAppointmentEvent.ToggleService(service.serviceID)) },
             )
         }
-        if (showError) {
+        if (state.invalidServices != null) {
             Text(
-                text = "Select at least one service",
+                text = state.invalidServices,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -166,10 +149,13 @@ fun CompleteAppointmentScreen(
 
         SmileTextField(
             label = "Clinical notes",
-            value = "",
+            value = state.clinicalNotes,
+            onValueChange = { onEvent(CompleteAppointmentEvent.UpdateNotes(it)) },
             placeholder = "Treatment, findings, and follow-up advice",
             singleLine = false,
             minLines = 3,
+            isError = state.invalidNotes != null,
+            errorText = state.invalidNotes,
         )
 
         SmileCard {
@@ -184,13 +170,17 @@ fun CompleteAppointmentScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "RM 00.00",
+                    text = formatPrice(total),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            PrimaryButton(text = "Mark as completed", onClick = onConfirmClick)
+            PrimaryButton(
+                text = if (state.isSaving) "Saving..." else "Mark as completed",
+                enabled = !state.isSaving,
+                onClick = { onEvent(CompleteAppointmentEvent.ConfirmComplete) },
+            )
             Text(
                 text = "Reception will receive this visit for invoicing.",
                 style = MaterialTheme.typography.labelSmall,
@@ -201,8 +191,37 @@ fun CompleteAppointmentScreen(
 }
 
 @Composable
+private fun PatientHeader(appointment: Appointment, statusText: String, tone: StatusTone) {
+    SmileCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(initials = appointment.patientName.take(2).uppercase(), size = 48.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = appointment.patientName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "${formatDate(appointment.date)} · ${formatTime(appointment.startTime)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            StatusPill(text = statusText, tone = tone)
+        }
+    }
+}
+
+@Composable
 private fun SelectableServiceRow(
-    name: String,
+    service: Service,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -247,12 +266,12 @@ private fun SelectableServiceRow(
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = name,
+                    text = service.serviceName,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
-                    text = "RM 00.00 · 00 min",
+                    text = "${formatPrice(service.price)} · ${service.duration} min",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -261,9 +280,3 @@ private fun SelectableServiceRow(
         }
     }
 }
-
-private val serviceOptions = listOf(
-    "Service name",
-    "Service name",
-    "Service name",
-)
